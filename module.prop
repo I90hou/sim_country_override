@@ -1,0 +1,6 @@
+id=sim_country_override
+name=SIM Country ISO Override
+version=v2.0.3
+versionCode=203
+author=sim_country_override contributors
+description=A lightweight KernelSU module that overrides the SIM country ISO value reported by Android's getSimCountryIso() API. App-triggered, multi-package, configurable active/inactive ISO codes (empty restores original), records the original CarrierConfig override and restores it on uninstall; pure KernelSU Shell, no app; does not modify system/framework/kernel. Licensed under GNU GPL-3.0; provided AS IS, no warranty.

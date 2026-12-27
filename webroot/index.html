@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SIM Country ISO Override</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 14px 40px;
+    font-family: -apple-system, system-ui, sans-serif;
+    background: #101216; color: #e6e8ee; font-size: 14px; line-height: 1.5;
+  }
+  h1 { font-size: 19px; margin: 4px 0 2px; font-weight: 600; }
+  .sub { color: #8b93a1; font-size: 12px; margin-bottom: 14px; }
+  .card {
+    background: #1a1d24; border: 1px solid #272b35; border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 13px; color: #9aa3b2; font-weight: 600; margin: 0 0 10px; letter-spacing: .5px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+  .row + .row { border-top: 1px solid #232733; }
+  .k { color: #8b93a1; font-size: 13px; }
+  .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; word-break: break-all; }
+  .subrow { color: #7d8593; font-size: 11.5px; padding: 0 0 4px; word-break: break-all; }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: #12351f; color: #5ee08a; }
+  .pill.warn { background: #3a2c10; color: #f3c15b; }
+  .pill.bad { background: #3b1519; color: #ff7a86; }
+  .pill.off { background: #262a33; color: #9aa3b2; }
+  .field { padding: 8px 0; }
+  .field + .field { border-top: 1px solid #232733; }
+  .field .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .field label { font-size: 13px; }
+  .field .hint { color: #7d8593; font-size: 11.5px; margin-top: 5px; }
+  input[type=text], input[type=number], textarea, select {
+    background: #12151b; color: #e6e8ee; border: 1px solid #2c313d; border-radius: 9px;
+    padding: 7px 9px; font-size: 14px; width: 110px; text-align: right;
+    font-family: inherit;
+  }
+  input[type=text].wide, textarea.wide {
+    width: 100%; text-align: left; margin-top: 4px;
+    resize: vertical; min-height: 46px; line-height: 1.5;
+  }
+  input.uc { text-transform: lowercase; }
+  input[type=number] { width: 96px; }
+  input[type=text]:focus, input[type=number]:focus, textarea:focus, select:focus { outline: none; border-color: #4f8cff; }
+  .chkrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chk {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #12151b; border: 1px solid #2c313d; border-radius: 9px;
+    padding: 7px 10px; font-size: 13px;
+  }
+  .chk input { accent-color: #4f8cff; width: 16px; height: 16px; margin: 0; }
+  .btns { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
+  button {
+    flex: 1 1 130px; padding: 11px 12px; border-radius: 11px; border: 0;
+    background: #262c39; color: #e6e8ee; font-size: 14px; font-weight: 600;
+  }
+  button.primary { background: #3f7cf5; color: #fff; }
+  button.danger { background: #4a1d22; color: #ff8a95; }
+  button:active { filter: brightness(.85); }
+  button:disabled { opacity: .5; }
+  pre {
+    background: #0d0f13; border: 1px solid #232733; border-radius: 10px;
+    padding: 10px; margin: 0; font-size: 11.5px; line-height: 1.55;
+    color: #b9c2d0; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    max-height: 260px; overflow-y: auto;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    background: #2b3242; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 88%;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; }
+  .warn-note { color: #f3c15b; font-size: 12px; margin-top: 8px; }
+  .empty-tip { color: #7d8593; font-size: 12px; padding: 4px 0; }
+</style>
+</head>
+<body>
+  <h1>SIM Country ISO Override <span style="color:#7d8593;font-weight:400;font-size:13px">v2.0.3</span></h1>
+  <div class="sub">CarrierConfig-based override &middot; generic module, no app bound by default &middot; does not modify system / Framework / kernel</div>
+
+  <div class="card" id="statusCard">
+    <h2>Status</h2>
+    <div class="row"><span class="k">Module</span><span id="stModule" class="pill off">Loading...</span></div>
+    <div class="row"><span class="k">Daemon</span><span id="stDaemon" class="pill off">&mdash;</span></div>
+    <div class="row"><span class="k">Screen</span><span id="stScreen" class="pill off">&mdash;</span></div>
+    <div class="row"><span class="k">Top package</span><span class="v" id="stTop">&mdash;</span></div>
+    <div class="row"><span class="k">Target app state</span><span id="stTarget" class="pill off">&mdash;</span></div>
+    <div id="targetsBox"></div>
+    <div class="row"><span class="k">Last apply result</span><span class="v" id="stLast">&mdash;</span></div>
+    <div class="subrow" id="stLastDetail"></div>
+    <div id="slotsBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>Configuration</h2>
+
+    <div class="field">
+      <div class="top"><label>Active country code (target app active)</label>
+        <input type="text" id="ACTIVE_CODE" class="uc" maxlength="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="empty = original default"></div>
+      <div class="hint">Used when a target app is in the foreground, or any target package process is alive and not frozen. Enter a two-letter ISO 3166-1 alpha-2 country code manually (for example us, jp, gb); there is no preset dropdown. Empty = use the SIM's original system default and write no override.</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>Inactive country code (target app inactive)</label>
+        <input type="text" id="INACTIVE_CODE" class="uc" maxlength="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="empty = original default"></div>
+      <div class="hint">Used when all target packages are outside the foreground and their processes have ended or been frozen. Enter a two-letter ISO 3166-1 alpha-2 country code manually (for example us, jp, gb); there is no preset dropdown. Empty = use the SIM's original system default; if the module previously wrote an override, it restores the original state recorded before the first write.</div>
+    </div>
+
+    <div class="field">
+      <label>Target package names (one or more)</label>
+      <textarea id="TARGET_PACKAGES" class="wide" rows="2" placeholder="Empty = bind no app; separate multiple package names with spaces or newlines, e.g.:&#10;com.android.settings com.android.deskclock"></textarea>
+      <div class="hint">Empty by default: the module only records the original state and does not change the country code. Unified rule for multiple packages: any target package in the foreground, or any target package process alive and not frozen, means active; all target processes ended or frozen means inactive.</div>
+    </div>
+
+    <div class="field">
+      <label>SIM slots to override</label>
+      <div class="chkrow">
+        <label class="chk"><input type="checkbox" id="SLOT_0" value="0">Slot 0</label>
+        <label class="chk"><input type="checkbox" id="SLOT_1" value="1">Slot 1</label>
+        <label class="chk"><input type="checkbox" id="SLOT_2" value="2">Slot 2</label>
+        <label class="chk"><input type="checkbox" id="SLOT_3" value="3">Slot 3</label>
+      </div>
+      <div class="hint">Select only slots that contain a SIM card (0-3); slot 1 is selected by default. Writes to a slot without a SIM fail and are recorded in the log.</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>Reconcile interval (seconds)</label><input type="number" id="RECHECK_SEC" min="1" max="300" step="1" value="10"></div>
+      <div class="hint">Fallback for missed logcat events. Otherwise the daemon is event-driven via logcat and does not continuously poll.</div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="btnSave">Save and apply</button>
+      <button id="btnReset">Restore defaults</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Restore defaults = empty target packages, empty active/inactive country codes, SIM slot 1, reconcile interval 10 seconds.</div>
+  </div>
+
+  <div class="card">
+    <h2>Actions</h2>
+    <div class="btns">
+      <button id="btnToggle">Enable / disable module</button>
+      <button id="btnRestart">Restart daemon</button>
+    </div>
+    <div class="btns">
+      <button id="btnLog">Refresh log</button>
+      <button class="danger" id="btnUninstall">Uninstall module</button>
+    </div>
+    <div id="note" class="warn-note"></div>
+  </div>
+
+  <div class="card">
+    <h2>Recent log</h2>
+    <pre id="logBox">Click "Refresh log" to view</pre>
+  </div>
+
+  <div class="sub" style="text-align:center;margin-top:18px;line-height:1.6">
+    Licensed under GNU GPL-3.0. Provided AS IS, without warranty of availability or device compatibility; use at your own risk.<br>
+    Modifies CarrierConfig overrides only; does not modify system partitions / Framework / kernel.
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  const CLI = "/data/adb/modules/sim_country_override/bin/sim_country.sh";
+  const DEFAULTS = {
+    TARGET_PACKAGES: "",
+    SIM_SLOTS: "1",
+    ACTIVE_CODE: "",
+    INACTIVE_CODE: "",
+    RECHECK_SEC: "10"
+  };
+  const $ = (id) => document.getElementById(id);
+  const hasKsu = typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+
+  let seq = 0;
+  function sh(command) {
+    return new Promise((resolve) => {
+      if (!hasKsu) {
+        resolve({ errno: -1, stdout: "", stderr: "not in KernelSU WebUI" });
+        return;
+      }
+      const cb = "__sco_cb_" + (++seq) + "_" + Date.now();
+      window[cb] = (errno, stdout, stderr) => {
+        delete window[cb];
+        resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      try {
+        window.ksu.exec(command, JSON.stringify({}), cb);
+      } catch (e) {
+        delete window[cb];
+        resolve({ errno: -1, stdout: "", stderr: String(e) });
+      }
+    });
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  function setPill(el, text, cls) {
+    el.textContent = text;
+    el.className = "pill " + cls;
+  }
+
+  let state = null;
+  let busy = false;
+  let formLoaded = false;
+
+  function slotList(cfgSlots) {
+    return String(cfgSlots || "").trim().split(/\s+/).filter(Boolean);
+  }
+
+  function targetStateText(st) {
+    if (st === "foreground") return ["foreground", "ok"];
+    if (st === "alive") return ["alive, not frozen", "ok"];
+    if (st === "frozen") return ["frozen", "warn"];
+    if (st === "dead") return ["not running", "off"];
+    return [st || "unknown", "off"];
+  }
+
+  function renderState(s) {
+    state = s;
+    setPill($("stModule"), s.module_disabled ? "Disabled" : "Enabled", s.module_disabled ? "warn" : "ok");
+    setPill($("stDaemon"), s.daemon_running ? "Running | pid " + s.pid : "Not running",
+      s.daemon_running ? "ok" : "off");
+    setPill($("stScreen"), s.screen_awake ? "On" : "Off", s.screen_awake ? "ok" : "off");
+    $("stTop").textContent = s.top_package || "—";
+    const active = s.target_state === "active";
+    setPill($("stTarget"), active ? "active" : "inactive", active ? "ok" : "off");
+
+    // Per-target-package state
+    const tbox = $("targetsBox");
+    tbox.innerHTML = "";
+    const targets = Array.isArray(s.targets) ? s.targets : [];
+    if (!targets.length) {
+      const tip = document.createElement("div");
+      tip.className = "empty-tip";
+      tip.textContent = "No target packages configured: the module does not modify any country code and only records the original state.";
+      tbox.appendChild(tip);
+    } else {
+      for (const t of targets) {
+        const row = document.createElement("div");
+        row.className = "row";
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = t.package;
+        const pill = document.createElement("span");
+        const tv = targetStateText(t.state);
+        pill.className = "pill " + tv[1];
+        pill.textContent = tv[0];
+        row.appendChild(k);
+        row.appendChild(pill);
+        tbox.appendChild(row);
+      }
+    }
+
+    // Last apply result
+    const lr = s.last_result || {};
+    if (!lr.result || lr.result === "none") {
+      $("stLast").textContent = "None";
+      $("stLastDetail").textContent = "";
+    } else {
+      const ok = lr.result === "ok";
+      let what = "";
+      if (lr.code === "__baseline__" || !lr.code) what = "restored SIM original state";
+      else what = "country code " + lr.code;
+      $("stLast").textContent = (ok ? "OK" : "Failed") + " | " + what + (lr.time ? " | " + lr.time : "");
+      $("stLast").style.color = ok ? "#5ee08a" : "#ff7a86";
+      $("stLastDetail").textContent = (!ok && lr.detail) ? lr.detail : "";
+    }
+
+    // Slots: current actual country code + original state
+    const configured = slotList(s.config.SIM_SLOTS);
+    const box = $("slotsBox");
+    box.innerHTML = "";
+    for (let i = 0; i < 4; i++) {
+      const info = (s.slots && s.slots[String(i)]) || null;
+      const isCfg = configured.indexOf(String(i)) !== -1;
+      if (!isCfg && (!info || !info.original_state)) continue;
+      const val = info ? info.value : "";
+      const row = document.createElement("div");
+      row.className = "row";
+      const k = document.createElement("span");
+      k.className = "k";
+      k.textContent = "SIM slot " + i + " current country ISO override" + (isCfg ? "" : " (not configured)");
+      const v = document.createElement("span");
+      v.className = "v";
+      v.textContent = val ? val : "unset (using SIM original default)";
+      v.style.color = val ? "#e6e8ee" : "#8b93a1";
+      row.appendChild(k);
+      row.appendChild(v);
+      box.appendChild(row);
+
+      const sub = document.createElement("div");
+      sub.className = "subrow";
+      if (!info || !info.original_state) {
+        sub.textContent = "Original state: not recorded yet (recorded automatically before the first write)";
+      } else if (info.original_state === "unset") {
+        sub.textContent = "Original state: originally unset (empty value / uninstall uses clear-values to truly clear it)";
+      } else if (info.original_state === "value") {
+        sub.textContent = "Original state: originally set to " + (info.original_value || "");
+      } else {
+        sub.textContent = "Original state: " + info.original_state;
+      }
+      box.appendChild(sub);
+    }
+  }
+
+  function fillForm(cfg) {
+    formLoaded = true;
+    $("ACTIVE_CODE").value = cfg.ACTIVE_CODE || "";
+    $("INACTIVE_CODE").value = cfg.INACTIVE_CODE || "";
+    $("TARGET_PACKAGES").value = cfg.TARGET_PACKAGES || "";
+    const slots = slotList(cfg.SIM_SLOTS || DEFAULTS.SIM_SLOTS);
+    for (let i = 0; i < 4; i++) {
+      $("SLOT_" + i).checked = slots.indexOf(String(i)) !== -1;
+    }
+    $("RECHECK_SEC").value = cfg.RECHECK_SEC || DEFAULTS.RECHECK_SEC;
+  }
+
+  async function loadConfig() {
+    if (!hasKsu) return false;
+    const r = await sh("sh " + CLI + " config-json");
+    if (r.errno !== 0) return false;
+    try {
+      fillForm(JSON.parse(r.stdout.trim()));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function refresh() {
+    if (!hasKsu) {
+      setPill($("stModule"), "Not opened in WebUI", "warn");
+      $("note").textContent = "Open this page from KernelSU Manager > Modules > SIM Country ISO Override > WebUI";
+      return;
+    }
+    const r = await sh("sh " + CLI + " status-json");
+    if (r.errno !== 0) { $("note").textContent = "Failed to read status: " + (r.stderr || r.errno); return; }
+    try {
+      const s = JSON.parse(r.stdout.trim());
+      renderState(s);
+      if (!formLoaded) fillForm(s.config);
+      $("note").textContent = "";
+    } catch (e) {
+      $("note").textContent = "Failed to parse status: " + e.message;
+    }
+  }
+
+  function validateAndCollect() {
+    const active = $("ACTIVE_CODE").value.trim().toLowerCase();
+    const inactive = $("INACTIVE_CODE").value.trim().toLowerCase();
+    if (active && !/^[a-z]{2}$/.test(active)) return { err: "Active country code must be two letters (e.g. us), or empty to use the original default" };
+    if (inactive && !/^[a-z]{2}$/.test(inactive)) return { err: "Inactive country code must be two letters (e.g. jp), or empty to use the original default" };
+    const pkgs = $("TARGET_PACKAGES").value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+    for (const p of pkgs) {
+      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(p)) {
+        return { err: "Invalid package name: " + p + " (example: com.android.settings)" };
+      }
+    }
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      if ($("SLOT_" + i).checked) slots.push(String(i));
+    }
+    if (!slots.length) return { err: "Select at least one SIM slot" };
+    const recheck = parseInt($("RECHECK_SEC").value, 10);
+    if (isNaN(recheck) || recheck < 1 || recheck > 300) return { err: "Reconcile interval must be an integer from 1 to 300" };
+    return {
+      vals: {
+        ACTIVE_CODE: active,
+        INACTIVE_CODE: inactive,
+        TARGET_PACKAGES: pkgs.join(" "),
+        SIM_SLOTS: slots.join(" "),
+        RECHECK_SEC: String(recheck)
+      }
+    };
+  }
+
+  async function save() {
+    if (busy) return;
+    const res = validateAndCollect();
+    if (res.err) { toast(res.err); return; }
+    const vals = res.vals;
+    // Values are whitelist-validated; wrap them in single quotes to safely pass values containing spaces
+    const args = Object.keys(vals).map((k) => "'" + k + "=" + vals[k] + "'").join(" ");
+    busy = true;
+    $("btnSave").disabled = true;
+    try {
+      const r = await sh("sh " + CLI + " set-config " + args);
+      if (r.errno !== 0) {
+        toast("Save failed: " + (r.stderr || r.stdout || "invalid argument").trim());
+      } else {
+        toast((r.stdout || "Saved and applied").trim());
+      }
+      await refresh();
+      await loadLog();
+    } finally {
+      busy = false;
+      $("btnSave").disabled = false;
+    }
+  }
+
+  async function loadLog() {
+    const r = await sh("sh " + CLI + " log 60");
+    $("logBox").textContent = r.stdout.trim() || "(no log entries yet)";
+  }
+
+  $("btnSave").addEventListener("click", save);
+
+  $("btnReset").addEventListener("click", () => {
+    fillForm(DEFAULTS);
+    toast("Defaults filled (empty packages and country codes); click \"Save and apply\" to apply");
+  });
+
+  $("btnToggle").addEventListener("click", async () => {
+    if (!state) return;
+    const r = await sh("sh " + CLI + (state.module_disabled ? " enable" : " disable"));
+    toast(r.errno === 0 ? (state.module_disabled ? "Enabled" : "Disabled and original state restored") : "Operation failed: " + (r.stderr || r.stdout).trim());
+    await refresh();
+  });
+
+  $("btnRestart").addEventListener("click", async () => {
+    const r = await sh("sh " + CLI + " restart");
+    toast(r.errno === 0 ? "Daemon restarted" : "Restart failed: " + (r.stderr || r.stdout).trim());
+    await refresh();
+    await loadLog();
+  });
+
+  $("btnLog").addEventListener("click", async () => {
+    await loadLog();
+    toast("Log refreshed");
+  });
+
+  $("btnUninstall").addEventListener("click", async () => {
+    if (!window.confirm("Uninstall the module? This stops the daemon, restores the SIM country ISO state recorded before first use (clear-values if originally unset; original value if one was set), and deletes the module data and directory.")) return;
+    const r = await sh("sh " + CLI + " uninstall");
+    toast(r.errno === 0 ? "Uninstalled; rebooting the device is recommended" : "Uninstall failed: " + (r.stderr || r.stdout).trim());
+  });
+
+  (async function init() {
+    if (hasKsu) {
+      try { if (window.ksu.fullScreen) window.ksu.fullScreen(false); } catch (e) {}
+    }
+    await loadConfig();
+    refresh();
+    loadLog();
+    setInterval(refresh, 5000);
+    setInterval(loadLog, 15000);
+  })();
+})();
+</script>
+</body>
+</html>
